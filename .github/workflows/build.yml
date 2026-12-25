@@ -2,6 +2,9 @@ name: Build iPhone app
 on:
   push:
   workflow_dispatch:
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -36,7 +39,9 @@ jobs:
           path: "*.ipa"
       - name: Show the errors
         if: failure()
-        run: grep -E "error:" build.log | sort -u | head -50 || true
+        run: |
+          LIST=$(grep -E "error:" build.log | sed "s#$GITHUB_WORKSPACE/##g" | sort -u | head -80 || true)
+          echo "::error title=Build errors::$(printf '%s' "${LIST:-$(tail -30 build.log)}" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
   tests:
     runs-on: macos-26
     timeout-minutes: 30
@@ -54,4 +59,6 @@ jobs:
             -destination "id=$ID" CODE_SIGNING_ALLOWED=NO | tee test.log
       - name: Show the errors
         if: failure()
-        run: grep -E "error:|failed" test.log | sort -u | head -50 || true
+        run: |
+          LIST=$(grep -E "error:|failed" test.log | sed "s#$GITHUB_WORKSPACE/##g" | sort -u | head -80 || true)
+          echo "::error title=Test errors::$(printf '%s' "${LIST:-$(tail -30 test.log)}" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
