@@ -5,17 +5,14 @@ import CoreMotion
 import EventKit
 import UIKit
 
-struct Person {
-    var name: String
-    var numbers: [String]
-}
-
 @MainActor
 final class PhoneData {
     static let shared = PhoneData()
     private let events = EKEventStore()
     private let contacts = CNContactStore()
     private let pedometer = CMPedometer()
+    /// Every name in the contacts, for hearing them right. Read once each time Roamie opens; never saved or sent.
+    private(set) var names: [String] = []
 
     func askForAccess() async {
         _ = try? await events.requestFullAccessToEvents()
@@ -58,13 +55,47 @@ final class PhoneData {
         guard !name.isEmpty, CNContactStore.authorizationStatus(for: .contacts) != .denied else { return [] }
         let keys: [CNKeyDescriptor] = [
             CNContactFormatter.descriptorForRequiredKeys(for: .fullName),
-            CNContactPhoneNumbersKey as CNKeyDescriptor,
+            CNContactPhoneNumbersKey as CNKeyDescriptor, CNContactNicknameKey as CNKeyDescriptor,
         ]
         let found = (try? contacts.unifiedContacts(matching: CNContact.predicateForContacts(matchingName: name), keysToFetch: keys)) ?? []
-        return found.prefix(5).map {
+        return found.prefix(12).map {
             Person(name: CNContactFormatter.string(from: $0, style: .fullName) ?? name,
-                   numbers: $0.phoneNumbers.map { $0.value.stringValue })
+                   numbers: $0.phoneNumbers.map { $0.value.stringValue }, nickname: $0.nickname.isEmpty ? nil : $0.nickname)
         }
+    }
+
+    var contactsAllowed: Bool { ![.denied, .restricted, .notDetermined].contains(CNContactStore.authorizationStatus(for: .contacts)) }
+
+    func loadNames() async {
+        guard contactsAllowed else { return }
+        names = await Task.detached(priority: .utility) { () -> [String] in
+            var found: [String] = []
+            let ask = CNContactFetchRequest(keysToFetch: [CNContactGivenNameKey, CNContactFamilyNameKey, CNContactNicknameKey].map { $0 as CNKeyDescriptor })
+            try? CNContactStore().enumerateContacts(with: ask) { person, _ in
+                let full = [person.givenName, person.familyName].filter { !$0.isEmpty }.joined(separator: " ")
+                for name in [full, person.givenName, person.nickname] where name.count > 1 && found.last != name { found.append(name) }
+            }
+            return found
+        }.value
+    }
+
+    /// Contacts for a spoken name: every word for a family member, or the closest name when it was misheard.
+    func look(for spoken: String) -> [Person] {
+        let found = People.searches(spoken).flatMap { people(named: $0) }
+        guard found.isEmpty, !People.isFamily(spoken), let near = Heard.closest(spoken, in: names) else { return found }
+        return people(named: near)
+    }
+
+    func who(_ spoken: String) -> Who {
+        let told = Store.shared.state.settings.whosWho
+        if let known = People.keys(spoken).compactMap({ told[$0] }).first { return .one(known) }
+        let found = look(for: spoken)
+        let answer = People.pick(spoken, from: found)
+        // A misheard name is a guess, so it is always asked about.
+        if case .one(let person) = answer, !People.isFamily(spoken), !found.contains(where: { Heard.plain($0.name + " " + ($0.nickname ?? "")).contains(People.key(spoken)) }) {
+            return .choose([person])
+        }
+        return answer
     }
 
     func steps() async -> Int? {

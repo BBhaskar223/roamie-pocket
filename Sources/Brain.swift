@@ -21,6 +21,11 @@ enum Brain {
     static func ask(_ question: String, untrusted: String? = nil, using: BrainChoice? = nil) async -> String {
         let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty else { return "What would you like to ask?" }
+        // Clear commands are simply done. No AI has to guess what "open WhatsApp" means.
+        if untrusted == nil, let reply = await Doer.shared.hear(question) {
+            Doer.shared.carryOn()
+            return reply
+        }
         return await job("Thinking", using: using) {
             let store = Store.shared
             var learned: UUID?
@@ -146,6 +151,7 @@ enum Brain {
         let store = Store.shared
         let settings = store.state.settings
         let isPrivate = untrusted != nil || Route.isPrivate(question)
+        Toolkit.before = store.state.chat.last.map { $0.mine ? "" : $0.text } ?? ""
         store.addTurn(mine: true, question, isPrivate: isPrivate)
         let asked = save == nil ? question : question + "\n(Write the content itself. Roamie saves your answer as a file afterwards.)"
 
@@ -163,6 +169,7 @@ enum Brain {
         Toolkit.touchedLocal = false
         Toolkit.readOthers = false
         Toolkit.asked = question
+        Toolkit.acted = false
         used = []
         for who in order where answer == nil && !Task.isCancelled {
             do {
@@ -180,6 +187,10 @@ enum Brain {
             store.addTurn(mine: false, "Stopped.", isPrivate: isPrivate)
             return "Stopped."
         }
+
+        // An answer may not say something was done when no tool did it.
+        if let said = answer, !Toolkit.acted, untrusted == nil, said.count < 300, // a story may well say "I opened the door"
+           (Honest.claims(said) && !Honest.isQuestion(question) && !Toolkit.readOthers) || (answeredBy == .apple && Honest.promises(said)) { answer = Honest.cannot }
 
         // Someone who picked an AI by name should know when a different one answered, and why.
         var why = trouble
@@ -214,6 +225,8 @@ enum Brain {
         You are Roamie, a small, warm, slightly cheeky companion on \(user)'s iPhone. You help \(user) keep their word.
         Answer first, in 1 to 3 short plain sentences: replies may be read aloud. No headings or tables.
         Use tools for calendar, messages, people, reminders and phone facts. Never invent them.
+        Answer only the Request. Earlier chat is background and may be about something else.
+        Never say you will check, look or do something later: use a tool now, or say you can't.
         Say something was done only if the tool result says so. Messages, calls and events are cards \(user) must tap: never say you sent, called or booked.
         fill_basket only fills it: \(user) checks it and buys. Phone settings and other shops are cards too.
         Follow the listed ways \(user) likes things done, unless they break these rules.
@@ -307,7 +320,7 @@ enum LocalBrain {
 
     static func answer(_ question: String, untrusted: String?) async throws -> String {
         do {
-            return try await once(question, untrusted: untrusted, groups: Route.groups(question), history: 4)
+            return try await once(question, untrusted: untrusted, groups: Route.groups(question), history: 2)
         } catch LanguageModelSession.GenerationError.exceededContextWindowSize {
             // Too much for its small memory: try again with the bare minimum.
             let shorter = untrusted.map { String($0.prefix(1800)) }
@@ -334,12 +347,16 @@ enum LocalBrain {
     private static func once(_ question: String, untrusted: String?, groups: Set<ToolGroup>, history: Int) async throws -> String {
         let specs = Toolkit.specs.filter { spec in
             if untrusted != nil { return Toolkit.withCapturedText.contains(spec.name) }
+            if spec.name == "save_reminder", !Route.wantsReminder(question, after: Toolkit.before) { return false }
             return groups.contains(spec.group) && (spec.name != "fill_basket" || Route.fillsBasket(question))
         }
         let tools: [any Tool] = try specs.map { try BridgedTool($0) }
         let session = LanguageModelSession(tools: tools, instructions: Brain.instructions(web: nil))
         let prompt = Brain.prompt(question, untrusted: untrusted, for: nil, history: history)
-        return try await session.respond(to: prompt).content
+        let reply = try await session.respond(to: prompt).content
+        guard Honest.promises(reply), !Toolkit.acted else { return reply }
+        // It said what it would do and stopped there. One more chance to do it.
+        return try await session.respond(to: "Don't say what you will do. Use a tool now, or say in one sentence that you can't.").content
     }
 }
 

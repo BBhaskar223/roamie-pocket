@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var store: Store
     @ObservedObject private var chatGPT = ChatGPTAccount.shared
+    @ObservedObject private var island = Island.shared
     @State private var connected: Set<Provider> = []
     @State private var erasing = false
 
@@ -63,12 +64,30 @@ struct SettingsView: View {
                 TextField("Country code for WhatsApp numbers (91)", text: $store.state.settings.countryCode).keyboardType(.phonePad)
             }
             .listRowBackground(Look.card)
+            Section {
+                NavigationLink { VoiceView() } label: { LabeledContent("Voice", value: Speaker.voices().first { $0.id == (store.state.settings.voice ?? $0.id) }?.name ?? "Default") }
+                Toggle("Speak replies when I talk", isOn: $store.state.settings.speakReplies)
+                Toggle("Stay in the Dynamic Island", isOn: $store.state.settings.stayInIsland)
+                    .onChange(of: store.state.settings.stayInIsland) { _, _ in Island.shared.rest() }
+                if let problem = island.problem { Text(problem).font(.footnote).foregroundStyle(Look.warning) }
+            } header: { Text("Voice and island") } footer: {
+                Text("While Roamie is open, a bubble shows under the island. Leave the app and Roamie moves into the island itself: hold it, then tap Talk.")
+            }
+            .listRowBackground(Look.card)
+            if !store.state.settings.whosWho.isEmpty {
+                Section {
+                    ForEach(store.state.settings.whosWho.sorted { $0.key < $1.key }, id: \.key) { word, person in
+                        LabeledContent(word.capitalized, value: "\(person.name), \(person.ending)")
+                            .swipeActions { Button("Forget", role: .destructive) { store.state.settings.whosWho[word] = nil } }
+                    }
+                } header: { Text("Who's who") } footer: { Text("Swipe to forget one, and I'll ask again.") }
+                .listRowBackground(Look.card)
+            }
             Section("Privacy") {
                 NavigationLink { NoticingView() } label: {
                     LabeledContent("Noticing", value: store.state.settings.noticingPaused ? "Paused" : "\(store.state.settings.senses.count) on")
                 }
                 Toggle("Lock with Face ID", isOn: $store.state.settings.lock)
-                Toggle("Speak replies when I talk", isOn: $store.state.settings.speakReplies)
                 Button("Erase everything", role: .destructive) { erasing = true }
             }
             .listRowBackground(Look.card)
@@ -100,6 +119,42 @@ struct SettingsView: View {
             Router.shared.path = []
             await Planner.rebuild()
         }
+    }
+}
+
+struct VoiceView: View {
+    @EnvironmentObject private var store: Store
+    @Environment(\.scenePhase) private var phase
+    @State private var voices: [VoiceChoice] = []
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(voices) { voice in
+                    Button {
+                        store.state.settings.voice = voice.id
+                        Speaker.shared.say("Hi, I'm Roamie. This is how I sound.", using: voice.id)
+                    } label: {
+                        HStack {
+                            Words(voice.name, "\(voice.label), \(Locale.current.localizedString(forIdentifier: voice.language) ?? voice.language)")
+                            if voice.id == (store.state.settings.voice ?? voices.first?.id) { Image(systemName: "checkmark").foregroundStyle(Look.accent) }
+                        }
+                    }
+                }
+            } footer: { Text(voices.contains { $0.quality > 1 } ? "Tap one to hear it." : "Only basic voices are on this iPhone, and they sound like a robot. Download a better one below.") }
+                .listRowBackground(Look.card)
+            Section("Get a natural voice, free") {
+                Text("Open iOS Settings, Accessibility, Read & Speak (or Spoken Content), Voices, English.")
+                Text("Pick a voice marked Premium or Enhanced, such as Ava or Zoe, and tap the download button.")
+                Text("Come back here and choose it. Voices named Siri can't be used: Apple keeps those for itself.")
+                Text("To hear Siri's own voice, say “Hey Siri, ask Roamie”. Siri then reads the answer.")
+            }
+            .listRowBackground(Look.card)
+        }
+        .roamieList()
+        .navigationTitle("Voice")
+        .onAppear { voices = Speaker.voices(fresh: true) }
+        .onChange(of: phase) { _, now in if now == .active { voices = Speaker.voices(fresh: true) } }
     }
 }
 

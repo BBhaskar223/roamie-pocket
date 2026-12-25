@@ -104,6 +104,11 @@ struct Settings: Codable, Equatable {
     var learning = true
     var orderLimit = 1000              // rupees, for one order
     var dayLimit = 2000                // rupees, for one day
+    var voice: String?                 // nil: the best one on this iPhone
+    var stayInIsland = true            // a resting Roamie in the Dynamic Island after leaving the app
+    var whosWho: [String: Person] = [:] // "dad" is this contact, once they said so
+    /// For numbers saved without a country code.
+    var dialCode: String { countryCode.isEmpty ? Draft.dialCode(region: Locale.current.region?.identifier ?? "") : countryCode }
     func notices(_ sense: Sense) -> Bool { senses.contains(sense) && !noticingPaused }
     func model(for provider: Provider) -> String {
         let chosen = (models[provider.rawValue] ?? "").trimmingCharacters(in: .whitespaces)
@@ -142,6 +147,9 @@ extension Settings {
         load(.learning, &learning)
         load(.orderLimit, &orderLimit)
         load(.dayLimit, &dayLimit)
+        load(.voice, &voice)
+        load(.stayInIsland, &stayInIsland)
+        load(.whosWho, &whosWho)
     }
 }
 

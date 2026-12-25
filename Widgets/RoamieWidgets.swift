@@ -166,6 +166,8 @@ struct IslandShort: View {
     var body: some View {
         switch state.mood {
         case .listening: Image(systemName: "waveform").foregroundStyle(Look.glow).accessibilityLabel("Listening")
+        case .calm: Image(systemName: "mic.fill").foregroundStyle(Look.glow).accessibilityLabel("Ready")
+        case .needsYou where state.short.isEmpty: Image(systemName: "hand.tap.fill").foregroundStyle(Look.glow).accessibilityLabel("Waiting for you")
         case .done where state.short.isEmpty: Image(systemName: "checkmark").foregroundStyle(Look.glow).accessibilityLabel("Done")
         default: Text(state.short).font(.caption.weight(.semibold)).foregroundStyle(Look.glow).lineLimit(1)
         }
@@ -198,6 +200,7 @@ struct IslandActions: View {
                 Button(intent: OpenBasketIntent()) { Text("Review").frame(maxWidth: .infinity, minHeight: 40) }
                     .buttonStyle(.plain).font(.subheadline.weight(.semibold))
                     .foregroundStyle(Look.onGlow).background(Look.glow, in: .capsule)
+            case .talk: pair(OpenChatIntent(), "Open", TalkIntent(), "Talk")
             case .order: pair(OpenBasketIntent(), "Review", PlaceOrderIntent(), "Place order")
             }
         }

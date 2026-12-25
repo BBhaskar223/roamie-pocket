@@ -29,6 +29,11 @@ enum Planner {
         _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
     }
 
+    static func canNotify() async -> Bool {
+        let status = await center.notificationSettings().authorizationStatus
+        return status == .authorized || status == .provisional
+    }
+
     static func scheduleBackgroundRefresh() {
         let request = BGAppRefreshTaskRequest(identifier: refreshID)
         request.earliestBeginDate = Date().addingTimeInterval(45 * 60)

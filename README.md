@@ -3,8 +3,8 @@
 A personal assistant for iPhone, inspired by [Roamies](https://github.com/KenKaiii/Roamies) (desktop, AGPL-3.0).
 This is new Swift code written for iOS, not a port: none of the Roamies source is copied here.
 
-**Status:** written on Windows without a Swift compiler, so it has never been compiled or run. The first GitHub build is
-the first real test. If it fails, give the log and `AGENT_PROMPT.md` to your coding agent.
+**Status:** version 1.1. GitHub's Macs build it and run its tests. 1.0 ran on an iPhone 16 Plus; 1.1 fixes what went wrong there
+(commands, listening, voice, false "done" answers, the island) and still needs checking on the phone.
 
 **Not built:** ordering from Zepto (it doesn't publish how its tools work), noticing places, and screen recording. Blinkit and Amazon open
 at a search and you finish there. `AGENT_PROMPT.md` has the full list of what is written and what is missing.
@@ -12,6 +12,8 @@ at a search and you finish there. `AGENT_PROMPT.md` has the full list of what is
 ## What it does
 
 - Ask by typing, talking or Siri: "Hey Siri, ask Roamie".
+- Does clear commands straight away, before any AI: open an app, message or call someone, search a shop, set a reminder. You still press Send, Call and Add.
+- Speaks with the best voice on your iPhone. Settings > Voice shows how to download a natural one. Apps can't use Siri's own voice.
 - Morning briefing, evening look-ahead, heads-up before events, clash warnings.
 - Reminders and promises with Done, Snooze and Tomorrow buttons, one-off or repeating.
 - An inbox of WhatsApp and other app notifications (iOS 27 Shortcuts pass them on), sorted by urgency and whether you owe a reply.
@@ -22,7 +24,7 @@ at a search and you finish there. `AGENT_PROMPT.md` has the full list of what is
 - Fills a Swiggy Instamart basket. It orders only when you tap Place order, with cash on delivery, inside limits you set.
 - Sends your own "I'm busy" message after a missed call, only to people you list, through a Shortcuts automation.
 - Changes some iPhone settings through a shortcut you make, and sorts one folder you pick, with Undo.
-- Shows what it is doing in the Dynamic Island. Widgets for the Home Screen, Lock Screen and Control Center.
+- Shows what it is doing: a bubble under the island while Roamie is open, and in the Dynamic Island itself once you leave (iOS never shows an app there while it is open). Widgets for the Home Screen, Lock Screen and Control Center.
 - Remembers facts and learns how you like things done. You can see, correct or forget all of it in Mind.
 - Notices apps, notifications and your day only if you switch that on. Kept on the iPhone for 7 days.
 - Face ID lock. One-time codes and card numbers are never saved.
@@ -52,7 +54,7 @@ is a preview and doesn't cover iPhone apps specifically. If you sell this app or
 
 1. Create an empty GitHub repository and upload everything in this folder, including the hidden `.github` folder.
    Mac build minutes are free for public repositories; private ones use your monthly allowance faster.
-2. Open the repository's **Actions** tab and wait for **Build iPhone app**. Expect errors the first time: the log goes to your coding agent.
+2. Open the repository's **Actions** tab and wait for **Build iPhone app**. If it fails, the log goes to your coding agent.
 3. Open the finished run and download **RoamiePocket-ipa**. Unzip it to get two files. Use `RoamiePocket.ipa`.
    If Sideloadly refuses it, use `RoamiePocket-plain.ipa`: the same app, but its widgets only offer Ask and Talk.
 4. Install [Sideloadly](https://sideloadly.io) and iTunes from Apple's site, plug in the iPhone, drag in the `.ipa`, and
@@ -69,6 +71,7 @@ On a Mac instead: follow [MAC_STEPS.md](MAC_STEPS.md).
 | File | Job |
 | --- | --- |
 | `Sources/Logic.swift` | Pure rules: times, repeats, triage, code filter, chat parsing, routing. Tested. |
+| `Sources/Commands.swift`, `Doer.swift` | Clear commands understood by rules (tested), and carrying them out |
 | `Sources/Store.swift` | The one saved file, and the Keychain |
 | `Sources/PhoneData.swift` | Calendar, reminders, contacts, steps, status |
 | `Sources/Planner.swift` | Notifications and briefings |

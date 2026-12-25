@@ -187,6 +187,14 @@ struct CanDoView: View {
                 row("doc.text", "Summaries and PDFs", "From links, photos, PDFs and our chat")
             }
             .listRowBackground(Look.card)
+            Section("Just say it") {
+                row("arrow.up.forward.app", "Open Zepto", "Opens the app straight away")
+                row("bubble.left", "Message Sam saying hi", "WhatsApp opens with it written. You press Send")
+                row("phone", "Call Mum", "You confirm the call")
+                row("bell", "Remind me to stretch in 10 minutes", "Saved, with a notification")
+                row("bag", "Add biscuits to my Zepto", "Zepto opens at biscuits. You tap Add")
+            }
+            .listRowBackground(Look.card)
             Section("Gets it ready, you finish") {
                 row("magnifyingglass", "Shop on Blinkit, Zepto and Amazon", "Opens at your item")
                 row("bubble.left", "Write messages", "WhatsApp opens with the text")

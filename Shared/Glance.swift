@@ -4,7 +4,7 @@ import Foundation
 
 /// The Dynamic Island and its Lock Screen version.
 struct RoamieActivity: ActivityAttributes {
-    enum Buttons: String, Codable, Hashable { case none, stop, listening, review, order }
+    enum Buttons: String, Codable, Hashable { case none, stop, listening, review, order, talk }
 
     struct ContentState: Codable, Hashable {
         var mood: Mood

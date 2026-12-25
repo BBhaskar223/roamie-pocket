@@ -82,7 +82,7 @@ final class LogicTests: XCTestCase {
         XCTAssertTrue(Route.isHeavy("research the best laptops"))
         XCTAssertTrue(Route.groups("what's on my calendar tomorrow").contains(.calendar))
         XCTAssertFalse(Route.groups("what's on my calendar tomorrow").contains(.phone))
-        XCTAssertEqual(Route.groups("hmm"), [.memory, .calendar, .messages, .people, .phone])
+        XCTAssertEqual(Route.groups("hmm"), [.memory])
     }
 
     // MARK: Choosing an AI

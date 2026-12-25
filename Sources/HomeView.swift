@@ -163,6 +163,7 @@ struct ChatView: View {
     @EnvironmentObject private var store: Store
     @ObservedObject private var ear = Listener.shared
     @ObservedObject private var work = Work.shared
+    @ObservedObject private var doer = Doer.shared
     @ObservedObject private var router = Router.shared
     @State private var draft = ""
     @State private var picking = false
@@ -178,11 +179,12 @@ struct ChatView: View {
                     if store.state.chat.isEmpty {
                         VStack(spacing: 12) {
                             Buddy().frame(width: 130, height: 130)
-                            Text("Ask about your day, paste a link, or say what to buy.").foregroundStyle(Look.muted).multilineTextAlignment(.center)
+                            Text("Try “Open Zepto”, “Message Sam saying hi” or “Remind me to stretch in 10 minutes”.").foregroundStyle(Look.muted).multilineTextAlignment(.center)
                         }
                         .frame(maxWidth: .infinity).padding(.top, 60)
                     }
                     ForEach(store.state.chat) { TurnView(turn: $0).id($0.id) }
+                    if let question = doer.question, !question.choices.isEmpty { choices(question.choices) }
                     ForEach(store.state.proposals) { ProposalCard(item: $0).card() }
                     if let title = work.title {
                         HStack(spacing: 12) {
@@ -216,7 +218,7 @@ struct ChatView: View {
                 }
                 .accessibilityLabel("Who answers: \(store.state.settings.brain.label)")
             }
-            ToolbarItem(placement: .topBarTrailing) { Button("New chat", systemImage: "plus") { store.state.chat = [] } }
+            ToolbarItem(placement: .topBarTrailing) { Button("New chat", systemImage: "plus") { store.state.chat = []; doer.dropQuestion() } }
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.pdf, .plainText, .image]) { picked in
             if case .success(let url) = picked { give(url) }
@@ -289,8 +291,24 @@ struct ChatView: View {
         draft = ""
         Task {
             let reply = await Brain.ask(text)
-            if spoken && store.state.settings.speakReplies { Speaker.shared.say(reply) }
+            guard spoken else { return }
+            // After a question Roamie listens for the answer by itself.
+            let listen: () -> Void = { if doer.question != nil, !ear.listening, UIApplication.shared.applicationState == .active { talk() } }
+            if store.state.settings.speakReplies { Speaker.shared.say(reply, then: listen) } else { listen() }
         }
+    }
+
+    private func choices(_ people: [Person]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(people.enumerated()), id: \.offset) { index, person in
+                if index > 0 { Divider().overlay(Look.line) }
+                Button { Speaker.shared.hush(); doer.choose(person) } label: {
+                    HStack(spacing: 12) { IconTile(name: "person"); Words(person.name, person.ending) }.padding(14).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .card()
     }
 
     private func give(_ url: URL) {

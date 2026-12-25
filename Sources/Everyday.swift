@@ -203,7 +203,7 @@ enum Ordering {
 // MARK: - Shops and places that open in their own app
 
 enum Elsewhere {
-    static let shops = ["blinkit", "amazon", "zepto"]
+    static let shops = ["blinkit", "amazon", "zepto", "flipkart", "instamart"]
 
     static func shop(_ name: String, item: String) -> URL? {
         let base: String
@@ -212,6 +212,8 @@ enum Elsewhere {
         case "blinkit": base = "https://blinkit.com/s/"; field = "q"
         case "amazon": base = "https://www.amazon.in/s"; field = "k"
         case "zepto": base = "https://www.zepto.com/search"; field = "query"
+        case "flipkart": base = "https://www.flipkart.com/search"; field = "q"
+        case "instamart": base = "https://www.swiggy.com/instamart/search"; field = "query"
         default: return nil
         }
         return link(base, field, item)

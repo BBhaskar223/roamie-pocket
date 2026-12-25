@@ -40,7 +40,7 @@ All of it is required. "Written" means the code exists but **has never been comp
 | 4. Documents | Links, photos, PDFs, text files and chats to a summary, PDF or note; Files screen | Copy of a page as it looks, date of the article, right-to-left checks |
 | 5. Noticing | Switches, notifications, apps, day events, 7-day limit, diary, one guess at a time | Places, nudges, screen recording |
 | 6. Widget | Home Screen, Lock Screen, Control Center | Proof that the shared space survives sideloading |
-| 7. Dynamic Island | Listening, thinking, steps, review, order, done, Stop | `BGContinuedProcessingTask`, delivery progress |
+| 7. Dynamic Island | In-app bubble, resting Roamie with Talk, listening, thinking, steps, review, order, done, Stop | `BGContinuedProcessingTask`, delivery progress |
 | 8. Everyday jobs | Swiggy Instamart with cash on delivery, limits, usual items; Zepto sign-in and tool list; Blinkit, Amazon, Zepto and Maps links; busy replies | Ordering from Zepto, Swiggy food and tables, tickets and parcels |
 | 9. Settings and files | Roamie Control commands; sorting one folder with a plan and Undo | Renaming, editing and searching files, Roamie Trash |
 | 10. Mac | "Hand to my Mac" | |
@@ -120,9 +120,20 @@ Use this to be useful, not to report on me: spot patterns, offer one good nudge,
 - Write only what the widget shows to the shared space, not the inbox or memory. Hide private text while the phone is locked.
 - iOS limits how often widgets refresh. Build a timeline ahead of time, refresh when the app changes something, and never show old information as current.
 
+### Commands, hearing and voice
+
+- Clear commands (open, message, call, shop, directions, settings, remind) are read by plain rules in `Commands.swift` and done by `Doer.swift` before any AI is asked. Every phrase that ever failed on the phone goes into `CommandTests.swift`.
+- "Dad" never settles for a contact like "Hasith Dad": ask, then remember the answer. Say only the last 4 digits of a number.
+- If something is missing, ask one short question and listen for the answer.
+- An answer may not say something was sent, saved or opened unless a tool did it (`Honest`).
+- Hearing stays on the iPhone: Apple's newer `SpeechTranscriber` first, the older recogniser when that isn't there.
+- Use the best downloaded voice. Siri's own voice isn't available to apps.
+
 ### 7. Dynamic Island
 
 Roamie shows in the Dynamic Island whenever it is busy or needs me, as in `Design/Island.png`.
+iOS hides an app's own activity while that app is open, so inside Roamie a black bubble grows from the island instead (`IslandBubble`).
+A resting activity with a Talk button starts while Roamie is open, so it is in the island as soon as I leave. I can switch that off.
 
 - Build it with ActivityKit in the same extension as the widget, and set `NSSupportsLiveActivities`. Design the small, minimal and expanded views and the Lock Screen version.
 - States: listening, thinking, working (with real steps, such as "2 of 3"), needs you, on its way, done. Show only what is really happening. End it a few seconds after "done", and at once if I stop the job.

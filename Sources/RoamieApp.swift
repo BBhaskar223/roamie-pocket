@@ -34,6 +34,9 @@ struct RoamieApp: App {
                 if store.readOnly { store.reload() }
                 // The basket may change from here on, so an offer with the old total must not stay up.
                 if Island.shared.isWaiting { Island.shared.hide() }
+                // Started now, while iOS allows it, so it's in the island the moment they leave.
+                if !Work.shared.isBusy, !Listener.shared.listening, Island.shared.here == nil { Island.shared.rest() }
+                Task { await PhoneData.shared.loadNames() }
                 Files.tidyList()
                 Task { await Planner.rebuild() }
             case .inactive: // while iOS still lets the app start something in the island
@@ -113,6 +116,7 @@ struct MainView: View {
             Tab("Files", systemImage: "folder", value: Router.Tab.files) { FilesView() }
             Tab("Mind", systemImage: "heart", value: Router.Tab.mind) { MindView() }
         }
+        .overlay { IslandBubble() }
     }
 }
 

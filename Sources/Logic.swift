@@ -186,6 +186,11 @@ enum WhatsAppExport {
 // MARK: - Links that open another app with a draft (the person still presses Send or Call)
 
 enum Draft {
+    static func dialCode(region: String) -> String {
+        ["IN": "91", "US": "1", "CA": "1", "GB": "44", "AU": "61", "NZ": "64", "AE": "971", "SG": "65", "MY": "60", "SA": "966", "QA": "974",
+         "PK": "92", "BD": "880", "LK": "94", "NP": "977", "ZA": "27", "IE": "353", "DE": "49", "FR": "33"][region] ?? ""
+    }
+
     /// Digits with the country code, which wa.me needs. nil when the number has none and none is known.
     static func international(_ number: String, countryCode: String) -> String? {
         let digits = number.filter { ("0"..."9").contains($0) }
@@ -341,14 +346,15 @@ enum Route {
     static func groups(_ text: String) -> Set<ToolGroup> {
         var out: Set<ToolGroup> = []
         if matches(text, "\\b(calendar|event|meeting|schedule|today|tomorrow|week|free|busy|agenda|appointment|book)\\b") { out.insert(.calendar) }
-        if matches(text, "\\b(messages?|whatsapp|texts?|inbox|repl(y|ies)|said|notifications?|missed)\\b") { out.formUnion([.messages, .people]) }
+        if matches(text, "\\b(messages?|whatsapp|texts?|inbox|repl(y|ies)|said|wrote|written|unread|notifications?|missed)\\b") { out.formUnion([.messages, .people]) }
         if matches(text, "\\b(call|ring|phone|contact|number|tell|send|message)\\b") { out.insert(.people) }
         if matches(text, "\\b(battery|storage|steps|walked|phone status|wi-?fi|low power)\\b") { out.insert(.phone) }
         if matches(text, "\\b(buy|order|basket|cart|shop|shopping|groceries|grocery|blinkit|zepto|amazon|instamart|swiggy|directions|route|navigate)\\b") { out.insert(.shopping) }
-        if matches(text, "\\b(turn|switch|set|brightness|volume|torch|flashlight|wi-?fi|bluetooth|dark mode|low power|disturb|focus|aeroplane|airplane|orientation|rotation)\\b") { out.insert(.control) }
+        if matches(text, "\\b(open|launch|turn|switch|set|brightness|volume|torch|flashlight|wi-?fi|bluetooth|dark mode|low power|disturb|focus|aeroplane|airplane|orientation|rotation)\\b") { out.insert(.control) }
         if matches(text, "\\b(document|article|pdf|saved|diary|did i do|page)\\b") { out.insert(.library) }
-        // Too many tools at once and the small model picks badly, so buying and settings must be asked for.
-        return out.isEmpty ? [.memory, .calendar, .messages, .people, .phone] : out.union([.memory])
+        // Too many tools at once and the small model picks badly. With the inbox offered for everything, it answered
+        // everything with "no messages found", so each kind must be asked for.
+        return out.isEmpty ? [.memory] : out.union([.memory])
     }
 
     private static func matches(_ text: String, _ pattern: String) -> Bool {

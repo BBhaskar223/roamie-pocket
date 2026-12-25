@@ -67,9 +67,12 @@ enum Toolkit {
         ToolSpec(name: "fill_basket", about: "Add groceries to the user's Swiggy Instamart basket. Does not order.", group: .shopping, params: [
             ToolParam(name: "items", about: "Comma separated, such as: 2 milk, bread, eggs"),
         ]),
-        ToolSpec(name: "open_shop", about: "Prepare a search in Blinkit, Amazon or Zepto for the user to open.", group: .shopping, params: [
-            ToolParam(name: "shop", about: "blinkit, amazon or zepto"),
+        ToolSpec(name: "open_shop", about: "Prepare a search in Blinkit, Amazon, Zepto, Flipkart or Instamart for the user to open.", group: .shopping, params: [
+            ToolParam(name: "shop", about: "blinkit, amazon, zepto, flipkart or instamart"),
             ToolParam(name: "item", about: "What to search for"),
+        ]),
+        ToolSpec(name: "open_app", about: "Prepare a card that opens another app.", group: .control, params: [
+            ToolParam(name: "app", about: "The app's name, such as WhatsApp"),
         ]),
         ToolSpec(name: "directions", about: "Prepare a route in Maps for the user to open.", group: .shopping, params: [
             ToolParam(name: "place", about: "Address or place name"),
@@ -98,11 +101,22 @@ enum Toolkit {
     static var readOthers = false
     /// What the person asked, word for word. A web page or an invitation can't slip in a memory they never mentioned.
     static var asked = ""
-    private static let notAfterReading: Set<String> = ["fill_basket", "change_setting", "save_fact", "forget_fact"]
+    /// Roamie's own words just before that, so "yes, at 5" can answer "Shall I remind you?".
+    static var before = ""
+    /// Set once a tool really did or prepared something. An answer may not claim more than this.
+    static var acted = false
+    private static let successes = ["Saved:", "Updated:", "Remembered.", "Forgotten.", "A card is ready", "Draft card ready", "Call card ready", "Your Instamart basket"]
+    private static let notAfterReading: Set<String> = ["fill_basket", "change_setting", "open_app", "save_fact", "forget_fact"]
 
     /// Runs a tool and says plainly what happened, so the model never has to guess.
     /// `reader` is the online AI that will see the result, or nil when it stays on the iPhone.
     static func run(_ name: String, _ args: [String: String], reader: Provider?) async -> String {
+        let result = await perform(name, args, reader: reader)
+        if successes.contains(where: result.hasPrefix) { acted = true }
+        return result
+    }
+
+    private static func perform(_ name: String, _ args: [String: String], reader: Provider?) async -> String {
         let store = Store.shared
         let cloud = reader != nil
         if let reader, specs.first(where: { $0.name == name })?.isPrivate == true, !store.state.settings.mayReadPrivate.contains(reader) {
@@ -143,6 +157,7 @@ enum Toolkit {
         case "save_reminder":
             let text = get("text")
             guard !text.isEmpty else { return "The reminder needs text." }
+            guard Route.wantsReminder(asked, after: before) else { return "Not saved: the user didn't ask for a reminder. Answer what they did ask." }
             var due: Date?
             if !get("due").isEmpty {
                 guard let date = When.parse(get("due")) else { return "Couldn't read the time '\(get("due"))'. Use YYYY-MM-DD HH:mm." }
@@ -216,16 +231,20 @@ enum Toolkit {
             let text = get("text")
             guard !text.isEmpty else { return "The message is empty." }
             let sms = get("app").lowercased() == "sms"
-            let people = PhoneData.shared.people(named: get("to"))
-            if people.count > 1 { return "Several people match: \(people.map(\.name).joined(separator: ", ")). Ask which one." }
-            let number = people.first?.numbers.first
-            let name = people.first?.name ?? get("to")
+            let person: Person
+            switch PhoneData.shared.who(get("to")) {
+            case .one(let found): person = found
+            case .choose(let some): return "Not sure who that is. It could be: \(some.map { "\($0.name), \($0.ending)" }.joined(separator: "; ")). Ask which one."
+            case .nobody: return "No contact called \(get("to")). Ask what name they're saved under."
+            }
+            let number = person.numbers.first
+            let name = person.name
             let made: URL?
             if sms {
                 guard let number else { return "No number for \(get("to")). Ask the user for the contact's exact name." }
                 made = Draft.sms(number: number, text: text)
             } else {
-                made = Draft.whatsApp(number: number, text: text, countryCode: store.state.settings.countryCode)
+                made = Draft.whatsApp(number: number, text: text, countryCode: store.state.settings.dialCode)
             }
             guard let link = made else { return "Couldn't make the draft." }
             store.propose(Proposal(kind: .message, title: "\(sms ? "Text" : "WhatsApp") \(name)", detail: text, url: link,
@@ -233,9 +252,13 @@ enum Toolkit {
             return "Draft card ready for \(name). NOT sent: the user taps the card, then presses Send."
 
         case "propose_call":
-            let people = PhoneData.shared.people(named: get("to"))
-            if people.count > 1 { return "Several people match: \(people.map(\.name).joined(separator: ", ")). Ask which one." }
-            guard let person = people.first, let number = person.numbers.first, let link = Draft.call(number: number) else { return "No number found for \(get("to"))." }
+            let person: Person
+            switch PhoneData.shared.who(get("to")) {
+            case .one(let found): person = found
+            case .choose(let some): return "Not sure who that is. It could be: \(some.map { "\($0.name), \($0.ending)" }.joined(separator: "; ")). Ask which one."
+            case .nobody: return "No contact called \(get("to")). Ask what name they're saved under."
+            }
+            guard let number = person.numbers.first, let link = Draft.call(number: number) else { return "No number found for \(get("to"))." }
             store.propose(Proposal(kind: .call, title: "Call \(person.name)", detail: number, url: link))
             return "Call card ready for \(person.name). The user taps it to call."
 
@@ -247,9 +270,14 @@ enum Toolkit {
 
         case "open_shop":
             let shop = get("shop").lowercased()
-            guard Elsewhere.shops.contains(shop), let link = Elsewhere.shop(shop, item: get("item")) else { return "shop must be blinkit, amazon or zepto, with an item." }
+            guard Elsewhere.shops.contains(shop), let link = Elsewhere.shop(shop, item: get("item")) else { return "shop must be blinkit, amazon, zepto, flipkart or instamart, with an item." }
             store.propose(Proposal(kind: .link, title: "Find \(get("item")) on \(shop.capitalized)", detail: "Opens \(shop.capitalized) at a search. You choose and pay there.", url: link))
             return "A card is ready. The user opens it, then chooses and pays in \(shop.capitalized)."
+
+        case "open_app":
+            guard let app = AppBook.find(get("app")), let link = app.links.first.flatMap(URL.init(string:)) else { return "Roamie doesn't know how to open that app." }
+            store.propose(Proposal(kind: .link, title: "Open \(app.name)", detail: "You asked for this.", url: link))
+            return "A card is ready. The user taps it to open \(app.name)."
 
         case "directions":
             guard let link = Elsewhere.directions(to: get("place")) else { return "Which place?" }

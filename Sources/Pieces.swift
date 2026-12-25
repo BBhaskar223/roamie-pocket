@@ -157,7 +157,7 @@ struct DraftView: View {
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else { problem = "The message is empty."; return }
         let link = item.isSMS == true ? item.number.flatMap { Draft.sms(number: $0, text: words) }
-            : Draft.whatsApp(number: item.number, text: words, countryCode: store.state.settings.countryCode)
+            : Draft.whatsApp(number: item.number, text: words, countryCode: store.state.settings.dialCode)
         guard let link else { problem = "Couldn't make that message."; return }
         openURL(link) { opened in
             guard opened else { problem = "Couldn't open that app. Is it installed?"; return }
