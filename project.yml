@@ -1,0 +1,88 @@
+name: RoamiePocket
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "26.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  RoamiePocket:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - Shared
+      - Assets.xcassets
+    dependencies:
+      - target: RoamieWidgets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.roamiepocket
+        CODE_SIGN_ENTITLEMENTS: Support/App.entitlements
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) ROAMIE_APP"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Support/Info.plist
+      properties:
+        CFBundleDisplayName: Roamie
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [roamie.refresh]
+        LSApplicationQueriesSchemes: [whatsapp, shortcuts]
+        CFBundleURLTypes:
+          - CFBundleURLName: roamie
+            CFBundleURLSchemes: [roamie]
+        NSSupportsLiveActivities: true
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        ITSAppUsesNonExemptEncryption: false
+        NSCalendarsFullAccessUsageDescription: Roamie reads your calendar for briefings and adds events you approve.
+        NSRemindersFullAccessUsageDescription: Roamie includes your open reminders in briefings.
+        NSContactsUsageDescription: Roamie looks people up so it can prepare a call or message for you to approve.
+        NSMotionUsageDescription: Roamie shows today's steps in your briefing.
+        NSMicrophoneUsageDescription: Roamie listens when you tap the microphone.
+        NSSpeechRecognitionUsageDescription: Roamie turns what you say into text.
+        NSFaceIDUsageDescription: Roamie uses Face ID to lock your inbox and chat.
+  RoamieWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widgets
+      - Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.roamiepocket.widgets
+        CODE_SIGN_ENTITLEMENTS: Support/App.entitlements
+    info:
+      path: Support/Widgets-Info.plist
+      properties:
+        CFBundleDisplayName: Roamie
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  RoamiePocketTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: RoamiePocket
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: "YES"
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.roamiepocket.tests
+schemes:
+  RoamiePocket:
+    build:
+      targets:
+        RoamiePocket: all
+        RoamiePocketTests: [test]
+    test:
+      targets: [RoamiePocketTests]
