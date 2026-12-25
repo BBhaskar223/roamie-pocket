@@ -1,4 +1,5 @@
 // Inbox, Files and Mind.
+import QuickLook
 import SwiftUI
 import UniformTypeIdentifiers
 
